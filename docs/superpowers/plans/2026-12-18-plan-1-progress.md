@@ -16,8 +16,8 @@
 | 6 | Password reset | implementer-6 (general-purpose) | reviewer-6 (code-reviewer) | **complete** | 36c4766 |
 | 7 | Admin: first admin, users, invites, settings | implementer-7 (general-purpose) | reviewer-7 (code-reviewer) | **complete** | 7ac2e36 |
 | 8 | Key vault (Fernet) + credential tests | implementer-8 (general-purpose) | reviewer-8 (code-reviewer) | **complete** | a70cdc0, d6a3368 |
-| 9 | Activity, notifications, live events (fast mode) | implementer-9 (general-purpose) | final review only | in progress | – |
-| 10 | Consent, profile, export, deletion | – | – | pending | – |
+| 9 | Activity, notifications, live events (fast mode) | implementer-9 (general-purpose) | final review only | **complete** | 03f16e6 |
+| 10 | Consent, profile, export, deletion | implementer-10 (general-purpose) | – | in progress | – |
 | 11 | Worker (arq): queued + scheduled jobs (fast mode) | – | final review only | pending | – |
 
 ## Pre-flight (shared interfaces)
@@ -169,3 +169,13 @@
 - Task 9 (fast mode): dispatched to implementer-9 concurrently with Task 8's fix pass (disjoint files; each commits only its own paths).
 - Task 8: fixed — LLM timeout=30 + safe last4 (test_test_endpoint_records_ok_and_failed timeout assert, test_short_secret_has_no_last4: RED→GREEN) + default models claude-haiku-5-5 / gemini-2.5-flash, commit d6a3368; orchestrator verified tests/vault + tests/core green.
 - Task 8: complete (commits 91d7183..d6a3368, tests: uv run pytest -q → 80 passed per implementer; orchestrator: tests/vault tests/core green).
+- Task 9 (fast): implementer-9 DONE, commit 03f16e6; orchestrator verified full suite + ruff.
+  - Task 9: Ruling: log_action adds+flushes, caller commits — cost: forgotten commit loses entry.
+  - Task 9: Ruling: notify commits then publishes — cost: commits caller's pending work too.
+  - Task 9: Ruling: activity cursor = created_at only; limit 1–100 (101 → 422) — cost: same-timestamp rows may skip at page edge.
+  - Task 9: Ruling: SSE uses request Db session, commits after each session check — cost: brief pool use per check.
+  - Task 9: Ruling: suspension test asserts stream ends; event delivery checked via separate listener — cost: none.
+  - Task 9: Ruling: SSE tests call events.stream() directly (httpx ASGI can't read endless streams); HTTP tested only for 401 — cost: valid-session route wiring untested (final review to note).
+  - Notes: log_action/notify/publish signatures in implementer report; events.HEARTBEAT_S; next migration 0008.
+- Task 9: complete (commits 4bd54ad..03f16e6, tests: uv run pytest -q → exit 0).
+- Task 10: dispatched to implementer-10 (careful mode).
