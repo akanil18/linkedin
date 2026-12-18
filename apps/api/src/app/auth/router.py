@@ -42,6 +42,10 @@ def user_out(user: User) -> dict:
         "name": user.name,
         "role": user.role,
         "email_verified": user.email_verified_at is not None,
+        "consent_accepted": user.consent_accepted_at is not None,
+        "timezone": user.timezone,
+        "work_start": user.work_start.strftime("%H:%M"),
+        "work_end": user.work_end.strftime("%H:%M"),
     }
 
 
