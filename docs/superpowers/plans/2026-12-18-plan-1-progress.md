@@ -18,7 +18,7 @@
 | 8 | Key vault (Fernet) + credential tests | implementer-8 (general-purpose) | reviewer-8 (code-reviewer) | **complete** | a70cdc0, d6a3368 |
 | 9 | Activity, notifications, live events (fast mode) | implementer-9 (general-purpose) | final review only | **complete** | 03f16e6 |
 | 10 | Consent, profile, export, deletion | implementer-10 (general-purpose) | – | in progress | – |
-| 11 | Worker (arq): queued + scheduled jobs (fast mode) | – | final review only | pending | – |
+| 11 | Worker (arq): queued + scheduled jobs (fast mode) | implementer-11 (general-purpose) | final review only | **complete** | 871104f |
 
 ## Pre-flight (shared interfaces)
 
@@ -179,3 +179,10 @@
   - Notes: log_action/notify/publish signatures in implementer report; events.HEARTBEAT_S; next migration 0008.
 - Task 9: complete (commits 4bd54ad..03f16e6, tests: uv run pytest -q → exit 0).
 - Task 10: dispatched to implementer-10 (careful mode).
+- Task 11 (fast): dispatched to implementer-11 concurrently with Task 10 (disjoint files; Task 11 also runs the manual smoke test).
+- Task 11 (fast): implementer-11 DONE, commit 871104f; orchestrator verified tests/test_worker.py green (4 passed); suite excl. in-progress Task 10 = 93 passed.
+  - Task 11: Ruling: user_job calls fn(ctx, db, user, *args); callers enqueue (ctx, user_id, ...) — cost: none.
+  - Task 11: Ruling: failed job logged as kind="job" result="failed" in fresh session; failure path untested — cost: untested path (final review to note).
+  - Task 11: Ruling: arq 0.25.0 works with redis-py 8.2.1 (verified with a live worker) — cost: none.
+  - Smoke test PASSED end to end (migrate → create-admin → API+worker → invite → signup → Mailpit verify → login → credential add/test → enqueued job → notification). Dev DB left with admin@example.com / smokepass12345 + one smoke user (owner to change/remove).
+- Task 11: complete (commits ..871104f, tests: tests/test_worker.py → 4 passed).
