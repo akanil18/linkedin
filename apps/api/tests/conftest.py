@@ -9,7 +9,7 @@ from alembic.config import Config
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-os.environ.setdefault("MASTER_KEY", "dGVzdC1tYXN0ZXIta2V5LTMyLWJ5dGVzLWxvbmchISE=")
+os.environ.setdefault("MASTER_KEY", "tAXgw_mmE20O99UtyZktXazHfp6q7NC-_ICRZOkPnlA=")  # test-only
 
 from app.core.config import get_settings
 

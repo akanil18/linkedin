@@ -17,6 +17,7 @@ from app.core.errors import (
     validation_error_handler,
 )
 from app.core.redis import get_redis
+from app.vault.router import router as vault_router
 
 
 @asynccontextmanager
@@ -48,6 +49,7 @@ def create_app() -> FastAPI:
 
     app.include_router(auth_router)
     app.include_router(admin_router)
+    app.include_router(vault_router)
 
     @app.get("/api/health")
     async def health():
