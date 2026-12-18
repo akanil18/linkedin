@@ -91,9 +91,9 @@ A free, open-source, hosted web app. Any individual signs up, connects their Lin
 |---|---|
 | Web app | Next.js (App Router, TypeScript), Tailwind CSS, Radix primitives (via shadcn/ui as a starting point, restyled), TanStack Query, Framer Motion for action feedback only |
 | API | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2 + Alembic |
-| Background work | Dramatiq workers on Redis, plus a scheduler process |
+| Background work | arq on Redis — one worker process runs both queued jobs and scheduled (cron) jobs |
 | Database | PostgreSQL 16 + pgvector |
-| Files | MinIO (S3-compatible) for resumes |
+| Files | Local folder (Docker volume) for resumes |
 | Browser automation | Playwright (Chromium), browser-use for complex flows |
 | Remote LinkedIn login | Containerised Chromium streamed to the dashboard via noVNC |
 | LLM | LiteLLM library, with the user's own keys |
@@ -110,7 +110,7 @@ A free, open-source, hosted web app. Any individual signs up, connects their Lin
 /
 ├─ apps/
 │  ├─ web/                 Next.js dashboard
-│  └─ api/                 FastAPI app + workers + scheduler (one Python package, three entrypoints)
+│  └─ api/                 FastAPI app + arq worker (one Python package, two entrypoints)
 │     └─ src/app/
 │        ├─ core/          config, db, security, crypto, logging
 │        ├─ auth/          sign-up, login, sessions, OAuth
@@ -168,11 +168,9 @@ A free, open-source, hosted web app. Any individual signs up, connects their Lin
 
 - **Invite-only.** Sign-up requires a valid invite link created by an admin (single use, optional expiry, optional note). The first admin is created by a setup command.
 - Sign up with email + password; email verification required before connecting LinkedIn.
-- **Sign in with Google** (free OAuth, basic profile/email scopes only) from Release 1 — still requires an invite for a new account.
 - Passwords hashed with Argon2id. Login rate-limited and locked out after repeated failures.
-- Server-side sessions in Postgres, sent as `HttpOnly`, `Secure`, `SameSite=Lax` cookies; "sign out of all devices" supported; CSRF protection on state-changing requests.
+- Server-side sessions in Postgres, sent as `HttpOnly`, `Secure`, `SameSite=Lax` cookies; "sign out of all devices" supported. The web app and API are served from the same site, and every state-changing request must be JSON (`Content-Type: application/json`); together with `SameSite=Lax` this blocks cross-site form attacks without separate CSRF tokens.
 - Password reset by email link (single use, 30-minute expiry).
-- Optional TOTP two-factor authentication.
 - Platform emails (verification, reset, notifications) go through an SMTP server the operator configures in env (any free SMTP tier works; Mailpit in development).
 - Roles: `user` and `admin` only.
 - First-run consent screen explaining LinkedIn automation risk (FR-1.5).
@@ -180,7 +178,7 @@ A free, open-source, hosted web app. Any individual signs up, connects their Lin
 
 ### 5.5 Key vault
 
-- Each secret encrypted with AES-256-GCM using a per-record data key, itself wrapped by a master key from the environment (envelope encryption; master key rotatable).
+- Each secret encrypted with Fernet (AES + HMAC, from Python's `cryptography` library) using one master key from the environment.
 - Secrets are decrypted only inside workers at the moment of use; never logged, never sent to the web app after saving (the UI shows `••••abcd`).
 - Supported in Release 1: LLM (OpenAI, Anthropic, Google, OpenRouter, Groq, any OpenAI-compatible URL incl. Ollama), SignalHire, Tomba, Apollo, Hunter, mailbox (SMTP + IMAP host/port/user/app password, with presets for Gmail and Zoho), proxy URL, GitHub token.
 - **Why app passwords, not Gmail/Outlook OAuth (builder's call):** Gmail's send/read API scopes are "restricted"; a public app using them needs Google verification plus a paid yearly security assessment, which breaks the free-only constraint. Gmail/Outlook OAuth can be added later as an optional adapter.
@@ -214,7 +212,7 @@ A free, open-source, hosted web app. Any individual signs up, connects their Lin
 **Emails (waterfall)** — exactly SRS FR-9.1–9.7:
 LinkedIn contact info → GitHub commit email → pattern + Reacher verify → SignalHire → Tomba/Apollo/Hunter. Free steps run automatically; paid steps only per contact or by a user rule. Step 3 is auto-disabled when the server cannot reach port 25 (checked at start-up). SignalHire results arrive on `POST /webhooks/signalhire/{token}`, matched by request ID, idempotent, acknowledged with 200.
 
-**Resumes** — upload PDF/DOCX to MinIO; text extracted locally (pypdf / python-docx); structured fields extracted with the user's LLM.
+**Resumes** — upload PDF/DOCX to the local uploads folder; text extracted locally (pypdf / python-docx); structured fields extracted with the user's LLM.
 
 **Campaigns**
 - Created from a job, a company, a selection of contacts or a saved filter.
@@ -230,7 +228,7 @@ LinkedIn contact info → GitHub commit email → pattern + Reacher verify → S
 
 **Approvals** — one queue for every Draft (FR-0.3), with bulk approve, inline edit, regenerate, and keyboard shortcuts. In Release 1 every outgoing action is approve-only; the autonomy setting from SRS §3.0 is stored in the data model (fixed to Approve) so Auto can be enabled in a later release without a migration.
 
-**Admin (full access)** — users list (view, suspend, delete, impersonate in read-only mode for support), invites (create, revoke, see who used them), platform settings (hard maximums, `require_proxy_for_linkedin`, enabled job boards), adapter health with per-backend kill switches, queue status, and the full action log across users.
+**Admin (full access)** — users list (view, suspend, delete), invites (create, revoke, see who used them), platform settings (hard maximums, `require_proxy_for_linkedin`, enabled job boards), adapter health with per-backend kill switches, queue status, and the full action log across users.
 
 **Real-time updates** — the web app subscribes over Server-Sent Events to the user's own event stream (task progress, new replies, account status, approvals count).
 
@@ -270,12 +268,12 @@ Every user-owned table has `user_id`, and every query goes through a repository 
 
 ### 5.11 Deployment
 
-Release 1 target is **local**: `docker compose up` on a laptop brings up web, api, worker, scheduler, postgres, redis, minio, reacher, a remote-login browser (noVNC) and mailpit. One `.env` file; a setup command generates the master key and creates the first admin. Server deployment (Caddy for HTTPS, sizing) is decided after Release 1 works locally.
+Release 1 target is **local**: `docker compose up` on a laptop brings up web, api, worker, postgres, redis, reacher, a remote-login browser (noVNC) and mailpit. One `.env` file; a setup command generates the master key and creates the first admin. Server deployment (Caddy for HTTPS, sizing) is decided after Release 1 works locally.
 
 ## 6. Release 1 definition of done
 
 A new user can, on a fresh install:
-1. open an admin invite link, sign up (email or Google), verify, accept the risk notice;
+1. open an admin invite link, sign up with email, verify, accept the risk notice;
 2. add an LLM key and test it;
 3. connect LinkedIn through the remote browser (or cookie), optionally with a proxy;
 4. upload a resume and set job preferences;
@@ -295,4 +293,8 @@ A new user can, on a fresh install:
 - Exact LLM prompts (must follow SRS rules: grounded, no generic praise, user's tone).
 - Licence: AGPL-3.0 assumed; owner may change before first public release.
 - Server size, scale targets and production deployment (after local Release 1).
+
+## 8. Simplifications (owner rule, 2026-12-18: "keep the codebase easy and simple")
+
+Removed from Release 1, can be added later if users ask: two-factor login (TOTP), Sign in with Google, admin read-only "view as user", envelope encryption with key rotation (now plain Fernet), separate scheduler process (arq does both), MinIO (local folder), CSRF tokens (same-site + JSON-only instead). General rule for all code: the fewest files, layers, libraries and options that meet the requirement.
 - Project name: placeholder until the owner picks one.

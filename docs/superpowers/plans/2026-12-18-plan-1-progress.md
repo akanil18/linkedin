@@ -9,19 +9,16 @@
 | # | Task | Implementer | Reviewer | Status | Commits |
 |---|---|---|---|---|---|
 | 1 | Repo skeleton, infra, health check | implementer-1 (general-purpose) | reviewer-1 (code-reviewer) | **complete** | ad59993 |
-| 2 | DB base, migrations, errors, scoped repos | – | – | pending | – |
-| 3 | Envelope encryption | – | – | pending | – |
-| 4 | Users, password hashing, tokens | – | – | pending | – |
-| 5 | Invites, sign-up, mailer, verification | – | – | pending | – |
-| 6 | Login, sessions, CSRF, rate limit, lockout | – | – | pending | – |
-| 7 | Password reset | – | – | pending | – |
-| 8 | TOTP 2FA | – | – | pending | – |
-| 9 | Sign in with Google | – | – | pending | – |
-| 10 | Admin: bootstrap, users, invites, settings | – | – | pending | – |
-| 11 | Key vault + credential tests | – | – | pending | – |
-| 12 | Activity, notifications, live events | – | – | pending | – |
-| 13 | Consent, profile, export, deletion | – | – | pending | – |
-| 14 | Workers and scheduler | – | – | pending | – |
+| 2 | DB base, migrations, errors, scoped repos (+ simplification cleanup) | – | – | pending | – |
+| 3 | Users, password hashing, tokens | – | – | pending | – |
+| 4 | Invites, sign-up, mailer, verification | – | – | pending | – |
+| 5 | Login, sessions, rate limit, lockout | – | – | pending | – |
+| 6 | Password reset | – | – | pending | – |
+| 7 | Admin: first admin, users, invites, settings | – | – | pending | – |
+| 8 | Key vault (Fernet) + credential tests | – | – | pending | – |
+| 9 | Activity, notifications, live events | – | – | pending | – |
+| 10 | Consent, profile, export, deletion | – | – | pending | – |
+| 11 | Worker (arq): queued + scheduled jobs | – | – | pending | – |
 
 ## Pre-flight (shared interfaces)
 
@@ -58,3 +55,4 @@
   - Task 1: minor (deferred): test DB URL built with rsplit breaks if DATABASE_URL gets a query string.
 - Task 1: complete (commits 40efa05..ad59993, tests: uv run pytest -q → exit 0 — 1 passed).
 - Waiting on owner decision about Plan 1 simplification cuts before dispatching Task 2.
+- 2026-12-18: Owner approved simplification cuts ("do it"). Plan rewritten 14 → 11 tasks: dropped TOTP, Google sign-in, admin view-as, CSRF tokens (→ SameSite + JSON-only), MinIO (→ local folder), envelope encryption (→ Fernet, merged into vault task), Dramatiq+APScheduler (→ arq). Design doc §8 records it. Pre-flight rulings about EncryptedBlob JSON no longer apply (Fernet token is a string); the clock ruling now applies to Task 4.
