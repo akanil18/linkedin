@@ -11,8 +11,8 @@
 | 1 | Repo skeleton, infra, health check | implementer-1 (general-purpose) | reviewer-1 (code-reviewer) | **complete** | ad59993 |
 | 2 | DB base, migrations, errors, scoped repos (+ simplification cleanup) | implementer-2 (general-purpose) | reviewer-2 (code-reviewer) | **complete** | 9b0e896 |
 | 3 | Users, password hashing, tokens | implementer-3 (general-purpose) | reviewer-3 (code-reviewer) | **complete** | f65ef58, 9fea639 |
-| 4 | Invites, sign-up, mailer, verification | implementer-4 (general-purpose) | – | in progress | – |
-| 5 | Login, sessions, rate limit, lockout | – | – | pending | – |
+| 4 | Invites, sign-up, mailer, verification | implementer-4 (general-purpose) | reviewer-4 (code-reviewer) | **complete** | e0a0c29, 31ee5c5 |
+| 5 | Login, sessions, rate limit, lockout | implementer-5 (general-purpose) | – | in progress | – |
 | 6 | Password reset | – | – | pending | – |
 | 7 | Admin: first admin, users, invites, settings | – | – | pending | – |
 | 8 | Key vault (Fernet) + credential tests | – | – | pending | – |
@@ -84,3 +84,17 @@
 - Task 3: fixed — malformed hash now returns False — test_password_round_trip_and_policy RED (InvalidHashError) → GREEN, commit 9fea639; orchestrator verified suite 14 passed.
 - Task 3: complete (commits 7861d54..9fea639, tests: uv run pytest -q → exit 0 — 14 passed).
 - Task 4: dispatched to implementer-4.
+- Task 4: implementer-4 DONE, commit e0a0c29; race test proven able to fail (removing used_at check → [201,201]).
+  - Task 4: Ruling: EmailToken model in users/models.py — cost: one import move.
+  - Task 4: Ruling: create_email_token / use_email_token in auth/service.py (atomic, clock.now()); Task 6 reuses with purpose "reset" — cost: none.
+  - Task 4: Ruling: sign-up is one transaction; SMTP failure → 503 email_failed, invite stays usable — cost: rare email sent for rolled-back sign-up.
+  - Task 4: Ruling: test db session expire_on_commit=False (matches prod) — cost: none.
+  - Task 4: Ruling: make_invite commits its savepoint — cost: none.
+  - Task 4: Ruling: invites.created_by CASCADE, used_by SET NULL; email_tokens purpose CHECK — cost: small.
+  - Known gap raised by implementer: no-invite sign-up with existing email → 409 email_taken (account enumeration). Sent to reviewer for verdict.
+  - Notes: fixtures mailer (autouse), make_invite, admin_invite, signed_up_user (ravi@x.in / longenough1); user_out(user) → {id,email,name,role,email_verified}; freeze_time must come before row-creating fixtures; InviteService.revoke doesn't commit; mailer has no port-465 TLS.
+- Task 4: dispatched to reviewer-4.
+- Task 4: reviewer-4 CHANGES REQUIRED — Important: sign-up account enumeration (create user before invite check). Fix: shared usable-invite conditions + check() before create; atomic consume stays. Sent back to implementer-4. All other checks passed (hash-only tokens, no logging of tokens, normalised email binding, single-use 24h verify, full rollback).
+- Task 4: fixed enumeration — test_bad_invite_with_existing_email_does_not_reveal_account RED → GREEN, commit 31ee5c5; orchestrator verified suite 28 passed (incl. race test).
+- Task 4: complete (commits addec04..31ee5c5, tests: uv run pytest -q → exit 0 — 28 passed).
+- Task 5: dispatched to implementer-5.
