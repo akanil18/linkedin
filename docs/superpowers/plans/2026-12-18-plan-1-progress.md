@@ -3,6 +3,7 @@
 **Spec:** docs/superpowers/specs/2026-12-18-foundation-and-referrals-design.md
 **Branch:** `plan-1-foundation` (from `main` @ ff14c6a)
 **Mode:** subagent-driven — orchestrator (main session) dispatches one fresh implementer agent per task, then a fresh `code-reviewer` agent on that task's commits; fixes go back to the implementer before the next task starts. One whole-branch review at the end.
+**Status:** ✅ Plan 1 complete — 11/11 tasks, 101 tests passing, final review: ready to merge.
 
 ## Task board
 
@@ -202,3 +203,12 @@
   - Task 10: rule for later plans: never put secrets in credential `config` (it is exported); secrets go only in `secret`.
 - Task 10: complete (commits ..a191fdc, tests: uv run pytest -q → exit 0 — 99 passed).
 - All 11 tasks complete. Final whole-branch review dispatched (merge-base ff14c6a..HEAD).
+
+## Final review
+- Final reviewer (fresh general-purpose agent, whole branch ff14c6a..d29be34): **ready to merge** — no Critical/Important. All 5 Review Focus items verified (race test, normalisation everywhere, suspend/delete → 401 + stream close, MASTER_KEY validation, jobs skip deleted users). Live-checked /api/events with a real session (200, text/event-stream).
+- Final: Ruling: re-graded Minor 1 (failed job for user deleted mid-job → IntegrityError masks original error) to Important — it touches Review Focus 5 and long browser jobs in Plan 2 widen the window — cost if wrong: none.
+- Final: fixed failed-job logging for deleted user — test_failed_job_for_user_deleted_mid_job_keeps_original_error RED (IntegrityError) → GREEN; also added test_failed_job_logs_failed_action (previously untested path); suite 101/101, ruff clean.
+- Final: minor (deferred): admin delete doesn't publish account.deleted (stream still closes ≤25 s).
+- Final: minor (deferred): sid cookie refresh skipped on routes returning their own Response (/api/events, export, DELETE account) — harmless.
+- Final: Ruling (declined-to-judge items accepted as-is): double-click same invite+email → 409 email_taken; bodyless POSTs rely on SameSite=Lax (spec §8); IP limit behind proxy is a deployment concern; suspended stream closes ≤25 s after the immediate event; migration add/drop churn kept; enqueue/require_consent are hooks for later plans.
+- **Plan 1 complete.** Branch plan-1-foundation ready to merge into main (owner decides).
