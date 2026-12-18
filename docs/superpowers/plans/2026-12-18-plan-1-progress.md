@@ -13,8 +13,8 @@
 | 3 | Users, password hashing, tokens | implementer-3 (general-purpose) | reviewer-3 (code-reviewer) | **complete** | f65ef58, 9fea639 |
 | 4 | Invites, sign-up, mailer, verification | implementer-4 (general-purpose) | reviewer-4 (code-reviewer) | **complete** | e0a0c29, 31ee5c5 |
 | 5 | Login, sessions, rate limit, lockout | implementer-5 (general-purpose) | reviewer-5 (code-reviewer) | **complete** | aa12e21, 4cd5944 |
-| 6 | Password reset | implementer-6 (general-purpose) | – | in progress | – |
-| 7 | Admin: first admin, users, invites, settings | – | – | pending | – |
+| 6 | Password reset | implementer-6 (general-purpose) | reviewer-6 (code-reviewer) | **complete** | 36c4766 |
+| 7 | Admin: first admin, users, invites, settings | implementer-7 (general-purpose) | – | in progress | – |
 | 8 | Key vault (Fernet) + credential tests | – | – | pending | – |
 | 9 | Activity, notifications, live events | – | – | pending | – |
 | 10 | Consent, profile, export, deletion | – | – | pending | – |
@@ -119,3 +119,18 @@
   - Task 5: Ruling (implementer): used `expire(key, window, nx=True)` after incr instead of set-nx — also repairs keys already missing a TTL (needs Redis ≥7, running 7.4) — cost if wrong: none on Redis 7.
 - Task 5: complete (commits d92edf1..4cd5944, tests: uv run pytest -q → exit 0 — 40 passed).
 - Task 6: dispatched to implementer-6 ("clear lockout" now = delete Redis login_lock/login_fail keys for the email).
+- Task 6: implementer-6 DONE, commit 36c4766; orchestrator verified suite.
+  - Task 6: Ruling: per-IP limit on reset request reset_ip:{ip} 5/h → 429 rate_limited (untested) — cost: one Redis call.
+  - Task 6: Ruling: token committed before send; SMTP failure → still 202 — cost: unused token expires in 30 min.
+  - Task 6: Ruling: weak password checked before consuming token — cost: none.
+  - Task 6: Ruling: unknown email returns immediately (timing not equalised) — cost: small timing hint.
+  - Notes: Task 9 logs auth.password_reset in password_reset_confirm.
+- Task 6: dispatched to reviewer-6.
+- Owner asked about GitHub: remote origin = github.com/akanil18/linkedin (empty). Nothing pushed yet; asked owner to confirm pushing main + plan-1-foundation.
+- Task 6: reviewer-6 APPROVE.
+  - Task 6: minor (deferred): unknown vs known email timing difference on reset request (rate-limited; fixing needs a queue).
+  - Task 6: minor (deferred): Redis delete failure after commit → 500 but password already changed.
+  - Task 6: minor (deferred): earlier unused reset tokens stay valid until expiry.
+  - Task 6: minor (deferred): no test for reset IP limit.
+- Task 6: complete (commits 0f5bd61..36c4766, tests: uv run pytest -q → exit 0 — 47 passed).
+- Task 7: dispatched to implementer-7.
