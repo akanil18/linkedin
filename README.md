@@ -1,0 +1,26 @@
+# Platform
+
+Self-hosted job search and referral outreach platform. See [docs/SRS.md](docs/SRS.md).
+
+## Run locally
+
+Needs Docker Desktop and [uv](https://docs.astral.sh/uv/).
+
+1. Copy `infra/.env.example` to `infra/.env` and set `MASTER_KEY`
+   (`python -c "import os,base64;print(base64.b64encode(os.urandom(32)).decode())"`).
+   If ports 5432 or 6379 are already in use, change `POSTGRES_HOST_PORT` / `REDIS_HOST_PORT`
+   and the ports in `DATABASE_URL` / `REDIS_URL`.
+2. Start the services (Postgres, Redis, MinIO, Mailpit):
+
+   ```
+   docker compose -f infra/docker-compose.yml up -d
+   ```
+
+3. Run the tests and the API (from `apps/api`):
+
+   ```
+   uv run pytest
+   uv run uvicorn app.main:create_app --factory --reload
+   ```
+
+   Health check: http://localhost:8000/api/health. Mailpit inbox: http://localhost:8025.
