@@ -20,8 +20,6 @@ class User(IdMixin, TimestampMixin, Base):
     timezone: Mapped[str] = mapped_column(default="Asia/Kolkata")
     work_start: Mapped[time] = mapped_column(default=time(9, 30))
     work_end: Mapped[time] = mapped_column(default=time(19, 0))
-    failed_logins: Mapped[int] = mapped_column(default=0)
-    locked_until: Mapped[datetime | None]
 
 
 class EmailToken(IdMixin, TimestampMixin, Base):

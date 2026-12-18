@@ -10,7 +10,7 @@ async def test_create_sets_defaults(db):
     assert u.email == "asha@gmail.com"
     assert (u.role, u.status, u.timezone) == ("user", "active", "Asia/Kolkata")
     assert (u.work_start.isoformat(), u.work_end.isoformat()) == ("09:30:00", "19:00:00")
-    assert u.failed_logins == 0 and u.email_verified_at is None
+    assert u.email_verified_at is None
     assert await UserRepo(db).by_id(u.id) is u
 
 

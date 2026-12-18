@@ -34,7 +34,14 @@ def upgrade() -> None:
         ),
     )
     op.create_index("ix_sessions_user_id", "sessions", ["user_id"])
+    # Login lockout now lives in Redis.
+    op.drop_column("users", "failed_logins")
+    op.drop_column("users", "locked_until")
 
 
 def downgrade() -> None:
+    op.add_column("users", sa.Column("locked_until", sa.DateTime(timezone=True)))
+    op.add_column(
+        "users", sa.Column("failed_logins", sa.Integer(), nullable=False, server_default="0")
+    )
     op.drop_table("sessions")

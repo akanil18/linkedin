@@ -4,6 +4,7 @@ from httpx import ASGITransport, AsyncClient
 
 from app.auth import service
 from app.core.db import get_session
+from app.core.redis import get_redis
 from app.main import create_app
 
 
@@ -43,25 +44,34 @@ async def test_wrong_email_and_wrong_password_look_identical(client, make_user, 
     assert len(checks) == 2  # a password hash is checked even for an unknown email
 
 
-async def test_five_failures_lock_account_for_15_minutes(freeze_time, client, make_user):
+async def test_five_failures_lock_account_for_15_minutes(client, make_user):
     await make_user(email="asha@x.in")
     for _ in range(4):
         r = await client.post("/api/auth/login", json=creds("asha@x.in", "wrongwrong1"))
         assert r.status_code == 401
     r = await client.post("/api/auth/login", json=creds("asha@x.in", "wrongwrong1"))
     assert r.status_code == 429 and r.json()["error"]["code"] == "account_locked"
-    r = await client.post("/api/auth/login", json=creds("asha@x.in"))
+    r = await client.post("/api/auth/login", json=creds(" Asha@X.in "))
     assert r.status_code == 429 and r.json()["error"]["code"] == "account_locked"
-    freeze_time.shift(timedelta(minutes=15, seconds=1))
+    assert 890 < await get_redis().ttl("login_lock:asha@x.in") <= 900
+    await get_redis().delete("login_lock:asha@x.in")  # as if the 15 minutes had passed
     r = await client.post("/api/auth/login", json=creds("asha@x.in"))
     assert r.status_code == 200
 
 
-async def test_ip_rate_limit_after_10_attempts(client):
-    for _ in range(10):
+async def test_unknown_email_also_locks_after_five_attempts(client):
+    codes = []
+    for _ in range(6):
         r = await client.post("/api/auth/login", json=creds("nobody@x.in"))
+        codes.append(r.json()["error"]["code"])
+    assert codes == ["invalid_credentials"] * 4 + ["account_locked"] * 2
+
+
+async def test_ip_rate_limit_after_10_attempts(client):
+    for i in range(10):
+        r = await client.post("/api/auth/login", json=creds(f"nobody{i}@x.in"))
         assert r.status_code == 401
-    r = await client.post("/api/auth/login", json=creds("nobody@x.in"))
+    r = await client.post("/api/auth/login", json=creds("nobody10@x.in"))
     assert r.status_code == 429 and r.json()["error"]["code"] == "rate_limited"
 
 

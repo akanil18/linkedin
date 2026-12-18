@@ -13,6 +13,7 @@ from app.core.security import (
     hash_password,
     hash_token,
     new_token,
+    normalize_email,
     validate_password,
     verify_password,
 )
@@ -97,20 +98,20 @@ async def login(
     redis = get_redis()
     if not await ratelimit.hit(redis, f"login_ip:{ip}", 10, 60):
         raise AppError("rate_limited", "Too many attempts. Wait a minute and try again.", 429)
-    locked = AppError("account_locked", "Too many attempts. Try again in 15 minutes.", 429)
+    email = normalize_email(email)
+    lock_key, fails_key = f"login_lock:{email}", f"login_fail:{email}"
+    if await redis.exists(lock_key):
+        raise AppError("account_locked", "Too many attempts. Try again in 15 minutes.", 429)
     user = await UserRepo(session).by_email(email)
-    if user and user.locked_until and user.locked_until > clock.now():
-        raise locked
     password_ok = verify_password(password, user.password_hash if user else _DUMMY_HASH)
     if not (user and password_ok):
-        # The 5th wrong password within 15 minutes locks the account.
-        if user and not await ratelimit.hit(redis, f"login_fail:{user.id}", 4, 15 * 60):
-            user.locked_until = clock.now() + timedelta(minutes=15)
-            await session.commit()
-            await redis.delete(f"login_fail:{user.id}")
-            raise locked
+        # The 5th wrong attempt within 15 minutes locks the email, known or not.
+        if not await ratelimit.hit(redis, fails_key, 4, 15 * 60):
+            await redis.set(lock_key, 1, ex=15 * 60)
+            await redis.delete(fails_key)
+            raise AppError("account_locked", "Too many attempts. Try again in 15 minutes.", 429)
         raise AppError("invalid_credentials", "The email or password is wrong.", 401)
     if user.status != "active":
         raise AppError("account_suspended", "This account is suspended.", 403)
-    await redis.delete(f"login_fail:{user.id}")
+    await redis.delete(fails_key)
     return user, await create_session(session, user.id, user_agent, ip)
