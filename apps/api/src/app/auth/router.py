@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel
 
+from app.activity.service import log_action
 from app.auth import service
 from app.auth.deps import CurrentUser, Db, set_session_cookie
 from app.auth.sessions import revoke_all_sessions, revoke_session
@@ -47,6 +48,8 @@ def user_out(user: User) -> dict:
 @router.post("/signup", status_code=201)
 async def signup(body: SignupIn, session: Db):
     user = await service.signup(session, body.invite_token, body.email, body.password, body.name)
+    await log_action(session, user.id, "auth.signup")
+    await session.commit()
     return {"user": user_out(user)}
 
 
@@ -62,6 +65,8 @@ async def login(body: LoginIn, request: Request, response: Response, session: Db
     user, raw = await service.login(
         session, body.email, body.password, ip, request.headers.get("user-agent")
     )
+    await log_action(session, user.id, "auth.login", detail={"ip": ip})
+    await session.commit()
     set_session_cookie(response, raw)
     return {"user": user_out(user)}
 
@@ -89,7 +94,9 @@ async def password_reset_request(body: ResetRequestIn, request: Request, session
 
 @router.post("/password-reset/confirm")
 async def password_reset_confirm(body: ResetConfirmIn, session: Db):
-    await service.confirm_password_reset(session, body.token, body.password)
+    user_id = await service.confirm_password_reset(session, body.token, body.password)
+    await log_action(session, user_id, "auth.password_reset")
+    await session.commit()
     return {"ok": True}
 
 

@@ -139,10 +139,11 @@ async def request_password_reset(session: AsyncSession, email: str, ip: str | No
         pass  # the mailer logged it; the response must look the same either way
 
 
-async def confirm_password_reset(session: AsyncSession, raw_token: str, password: str) -> None:
+async def confirm_password_reset(session: AsyncSession, raw_token: str, password: str) -> uuid.UUID:
     validate_password(password)
     user_id = await use_email_token(session, raw_token, "reset")
     user = await UserRepo(session).by_id(user_id)
     user.password_hash = hash_password(password)
     await revoke_all_sessions(session, user_id)  # commits
     await get_redis().delete(f"login_fail:{user.email}", f"login_lock:{user.email}")
+    return user_id

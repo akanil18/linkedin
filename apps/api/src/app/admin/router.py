@@ -2,16 +2,18 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field, PositiveInt
 from sqlalchemy import or_, select
 
+from app.activity.service import list_actions
 from app.admin.settings import PlatformSettings, get_platform_settings
 from app.auth.deps import Db, require_admin
 from app.auth.router import user_out
 from app.auth.sessions import revoke_all_sessions
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.events import publish
 from app.invites.models import Invite
 from app.invites.service import InviteService
 from app.users.models import User
@@ -86,6 +88,7 @@ async def suspend_user(id: uuid.UUID, db: Db, admin: Admin):
     user = await target_user(db, id, admin)
     user.status = "suspended"
     await revoke_all_sessions(db, user.id)  # commits the status change too
+    await publish(user.id, "account.suspended", {})
     return {"user": admin_user_out(user)}
 
 
@@ -104,6 +107,17 @@ async def delete_user(id: uuid.UUID, db: Db, admin: Admin):
     await db.delete(user)
     await db.commit()
     return {"ok": True}
+
+
+@router.get("/activity")
+async def all_activity(
+    db: Db,
+    user_id: uuid.UUID | None = None,
+    kind: str | None = None,
+    before: datetime | None = None,
+    limit: int = Query(50, ge=1, le=100),
+):
+    return {"activity": await list_actions(db, user_id, kind, before, limit)}
 
 
 @router.get("/invites")
