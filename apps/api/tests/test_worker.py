@@ -5,6 +5,7 @@ import pytest
 from sqlalchemy import delete, func, select
 
 from app import worker
+from app.activity.models import ActionLog
 from app.auth.sessions import Session
 from app.core import clock
 from app.core.db import SessionLocal
@@ -52,6 +53,34 @@ async def test_user_job_skips_suspended_user(committed_user):
     user = await committed_user(status="suspended")
     assert await worker.send_test_notification({}, str(user.id)) is None
     assert await count_notifications(user.id) == 0
+
+
+@worker.user_job
+async def failing_job(ctx, db, user):
+    raise ValueError("boom")
+
+
+@worker.user_job
+async def deletes_user_then_fails(ctx, db, user):
+    async with SessionLocal() as s:
+        await s.execute(delete(User).where(User.id == user.id))
+        await s.commit()
+    raise ValueError("boom")
+
+
+async def test_failed_job_logs_failed_action(committed_user):
+    user = await committed_user()
+    with pytest.raises(ValueError):
+        await failing_job({}, str(user.id))
+    async with SessionLocal() as s:
+        row = await s.scalar(select(ActionLog).where(ActionLog.user_id == user.id))
+    assert row.kind == "job" and row.result == "failed" and row.detail == {"job": "failing_job"}
+
+
+async def test_failed_job_for_user_deleted_mid_job_keeps_original_error(committed_user):
+    user = await committed_user()
+    with pytest.raises(ValueError):
+        await deletes_user_then_fails({}, str(user.id))
 
 
 async def test_purge_expired_tokens_removes_only_expired(committed_user):

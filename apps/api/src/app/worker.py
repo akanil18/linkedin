@@ -40,10 +40,11 @@ def user_job(fn):
                 return await fn(ctx, db, user, *args)
             except Exception:
                 async with SessionLocal() as log_db:
-                    await log_action(
-                        log_db, user.id, "job", result="failed", detail={"job": fn.__name__}
-                    )
-                    await log_db.commit()
+                    if await log_db.get(User, user.id):  # user may be deleted mid-job
+                        await log_action(
+                            log_db, user.id, "job", result="failed", detail={"job": fn.__name__}
+                        )
+                        await log_db.commit()
                 raise
 
     return wrapper
