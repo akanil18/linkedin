@@ -25,3 +25,9 @@ Needs Docker Desktop and [uv](https://docs.astral.sh/uv/).
    ```
 
    Health check: http://localhost:8000/api/health. Mailpit inbox: http://localhost:8025.
+
+4. Run the background worker (queued and scheduled jobs) in another terminal, from `apps/api`:
+
+   ```
+   uv run arq app.worker.WorkerSettings
+   ```
