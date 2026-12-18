@@ -111,7 +111,7 @@ A free, open-source, hosted web app. Any individual signs up, connects their Lin
 ├─ apps/
 │  ├─ web/                 Next.js dashboard
 │  └─ api/                 FastAPI app + workers + scheduler (one Python package, three entrypoints)
-│     └─ src/platform/
+│     └─ src/app/
 │        ├─ core/          config, db, security, crypto, logging
 │        ├─ auth/          sign-up, login, sessions, OAuth
 │        ├─ vault/         encrypted credentials + "Test" checks
