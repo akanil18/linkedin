@@ -1,13 +1,24 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import or_, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import clock
 from app.core.errors import AppError
 from app.core.security import hash_token, new_token, normalize_email
 from app.invites.models import Invite
+
+
+def _usable(raw_token: str, email: str) -> list:
+    now = clock.now()
+    return [
+        Invite.token_hash == hash_token(raw_token),
+        Invite.used_at.is_(None),
+        Invite.revoked_at.is_(None),
+        or_(Invite.expires_at.is_(None), Invite.expires_at > now),
+        or_(Invite.email.is_(None), Invite.email == normalize_email(email)),
+    ]
 
 
 class InviteService:
@@ -33,19 +44,17 @@ class InviteService:
         await self.session.flush()
         return invite, token
 
+    async def check(self, raw_token: str, email: str) -> None:
+        """Raise invite_invalid unless the invite is usable now (does not use it)."""
+        if await self.session.scalar(select(Invite.id).where(*_usable(raw_token, email))) is None:
+            raise AppError("invite_invalid", "This invite link is invalid, used or expired.")
+
     async def consume(self, raw_token: str, email: str, user_id: uuid.UUID) -> None:
         # One atomic UPDATE: of two concurrent sign-ups only one can match used_at IS NULL.
-        now = clock.now()
         stmt = (
             update(Invite)
-            .where(
-                Invite.token_hash == hash_token(raw_token),
-                Invite.used_at.is_(None),
-                Invite.revoked_at.is_(None),
-                or_(Invite.expires_at.is_(None), Invite.expires_at > now),
-                or_(Invite.email.is_(None), Invite.email == normalize_email(email)),
-            )
-            .values(used_by=user_id, used_at=now)
+            .where(*_usable(raw_token, email))
+            .values(used_by=user_id, used_at=clock.now())
             .returning(Invite.id)
         )
         if await self.session.scalar(stmt) is None:

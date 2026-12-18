@@ -134,3 +134,9 @@ async def test_verification_token_expires_after_24h(freeze_time, client, signed_
     freeze_time.shift(timedelta(hours=24, seconds=1))
     r = await client.post("/api/auth/verify-email", json={"token": token})
     assert r.status_code == 400 and r.json()["error"]["code"] == "token_invalid"
+
+
+async def test_bad_invite_with_existing_email_does_not_reveal_account(client, make_user):
+    await make_user(email="taken@x.in")
+    r = await client.post("/api/auth/signup", json=signup_body("nope", "taken@x.in"))
+    assert r.status_code == 400 and r.json()["error"]["code"] == "invite_invalid"

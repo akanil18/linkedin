@@ -53,6 +53,7 @@ async def signup(
     session: AsyncSession, invite_token: str, email: str, password: str, name: str
 ) -> User:
     validate_password(password)
+    await InviteService(session).check(invite_token, email)
     try:
         user = await UserRepo(session).create(email, hash_password(password), name)
         await InviteService(session).consume(invite_token, user.email, user.id)
