@@ -10,8 +10,8 @@
 |---|---|---|---|---|---|
 | 1 | Repo skeleton, infra, health check | implementer-1 (general-purpose) | reviewer-1 (code-reviewer) | **complete** | ad59993 |
 | 2 | DB base, migrations, errors, scoped repos (+ simplification cleanup) | implementer-2 (general-purpose) | reviewer-2 (code-reviewer) | **complete** | 9b0e896 |
-| 3 | Users, password hashing, tokens | implementer-3 (general-purpose) | – | in progress | – |
-| 4 | Invites, sign-up, mailer, verification | – | – | pending | – |
+| 3 | Users, password hashing, tokens | implementer-3 (general-purpose) | reviewer-3 (code-reviewer) | **complete** | f65ef58, 9fea639 |
+| 4 | Invites, sign-up, mailer, verification | implementer-4 (general-purpose) | – | in progress | – |
 | 5 | Login, sessions, rate limit, lockout | – | – | pending | – |
 | 6 | Password reset | – | – | pending | – |
 | 7 | Admin: first admin, users, invites, settings | – | – | pending | – |
@@ -70,3 +70,17 @@
   - Task 2: minor (deferred): no test for unhandled-exception → 500 path.
 - Task 2: complete (commits 9d22c35..9b0e896, tests: uv run pytest -q → exit 0 — 6 passed).
 - Task 3: dispatched to implementer-3 (+ orchestrator ruling: global error shape for HTTPException/422).
+- Task 3: implementer-3 DONE, commit f65ef58 (incl. global error-shape handlers).
+  - Task 3: Ruling: normalize_email lives in core/security.py — cost if wrong: one import move.
+  - Task 3: Ruling: UserRepo.create uses a savepoint and maps IntegrityError → email_taken 409 — cost if wrong: none.
+  - Task 3: Ruling: CHECK constraints for role/status, plain str columns — cost if wrong: none.
+  - Task 3: Ruling: migrations/env.py imports model modules for autogenerate (later models need one import line each) — cost if wrong: none.
+  - Task 3: Ruling: messages "Not found." / "Method not allowed." / "The request could not be handled." — wording only.
+  - Notes: make_user(**fields) → real User (default password "password123"); callers must validate_password before hashing; password_hash and name NOT NULL; next migration 0003.
+- Task 3: dispatched to reviewer-3.
+- Task 3: reviewer-3 CHANGES REQUIRED — Important: verify_password lets argon2 InvalidHashError escape (malformed stored hash → login 500). Sent back to implementer-3 to fix test-first.
+  - Task 3: minor (deferred): HTTPException handler drops exc.headers (pass through if later 401s use HTTPException).
+  - Task 3: note: CHECK constraints live only in migration — fine, tests migrate via alembic.
+- Task 3: fixed — malformed hash now returns False — test_password_round_trip_and_policy RED (InvalidHashError) → GREEN, commit 9fea639; orchestrator verified suite 14 passed.
+- Task 3: complete (commits 7861d54..9fea639, tests: uv run pytest -q → exit 0 — 14 passed).
+- Task 4: dispatched to implementer-4.
