@@ -531,7 +531,9 @@ Each LinkedIn account has its own queue, processed by one worker at a time, usin
 
 1. **Project name.**
 2. **Licence.** AGPL-3.0 is suggested: it keeps hosted forks open and is compatible with AGPL dependencies such as Reacher. MIT/Apache would allow closed forks.
-3. **Phase order.** Should Jobs/referrals ship before Content/engagement (as proposed), or the other way round?
-4. **Proxies.** Should the platform require a User-supplied proxy for every LinkedIn account (as proposed), or allow running without one at the User's own risk?
-5. **Hosting provider** that allows outbound SMTP on port 25.
-6. **Target region first** (India, US, EU), which affects job boards (Naukri), privacy law (DPDP, GDPR) and defaults.
+3. ~~**Phase order.**~~ **Decided 2026-12-18:** Foundation + Jobs/referrals first, then Content/engagement.
+4. ~~**Proxies.**~~ **Decided 2026-12-18:** optional for now (warning + 50% budgets without one); admin setting can make it required later.
+5. **Hosting provider** that allows outbound SMTP on port 25. *(Deferred: Release 1 runs locally first.)*
+6. ~~**Target region first.**~~ **Decided 2026-12-18:** India (LinkedIn, Naukri, Indeed India, Google Jobs; IST; DPDP Act).
+
+Also decided 2026-12-18 (see design doc §4.3): sending is approve-only in Release 1; sign-up is invite-only, managed from the admin page.
