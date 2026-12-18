@@ -4,13 +4,24 @@ from datetime import timedelta
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import clock, mailer
+from app.auth.sessions import create_session
+from app.core import clock, mailer, ratelimit
 from app.core.config import get_settings
 from app.core.errors import AppError
-from app.core.security import hash_password, hash_token, new_token, validate_password
+from app.core.redis import get_redis
+from app.core.security import (
+    hash_password,
+    hash_token,
+    new_token,
+    validate_password,
+    verify_password,
+)
 from app.invites.service import InviteService
 from app.users.models import EmailToken, User
 from app.users.repo import UserRepo
+
+# Checked when the email is unknown, so that case takes as long as a wrong password.
+_DUMMY_HASH = hash_password("not-a-real-password")
 
 
 async def create_email_token(
@@ -77,3 +88,29 @@ async def verify_email(session: AsyncSession, raw_token: str) -> None:
     user = await UserRepo(session).by_id(user_id)
     user.email_verified_at = clock.now()
     await session.commit()
+
+
+async def login(
+    session: AsyncSession, email: str, password: str, ip: str | None, user_agent: str | None
+) -> tuple[User, str]:
+    """Check the password and start a session; returns the user and the raw session token."""
+    redis = get_redis()
+    if not await ratelimit.hit(redis, f"login_ip:{ip}", 10, 60):
+        raise AppError("rate_limited", "Too many attempts. Wait a minute and try again.", 429)
+    locked = AppError("account_locked", "Too many attempts. Try again in 15 minutes.", 429)
+    user = await UserRepo(session).by_email(email)
+    if user and user.locked_until and user.locked_until > clock.now():
+        raise locked
+    password_ok = verify_password(password, user.password_hash if user else _DUMMY_HASH)
+    if not (user and password_ok):
+        # The 5th wrong password within 15 minutes locks the account.
+        if user and not await ratelimit.hit(redis, f"login_fail:{user.id}", 4, 15 * 60):
+            user.locked_until = clock.now() + timedelta(minutes=15)
+            await session.commit()
+            await redis.delete(f"login_fail:{user.id}")
+            raise locked
+        raise AppError("invalid_credentials", "The email or password is wrong.", 401)
+    if user.status != "active":
+        raise AppError("account_suspended", "This account is suspended.", 403)
+    await redis.delete(f"login_fail:{user.id}")
+    return user, await create_session(session, user.id, user_agent, ip)

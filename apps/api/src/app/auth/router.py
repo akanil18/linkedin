@@ -1,15 +1,12 @@
-from typing import Annotated
-
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import service
-from app.core.db import get_session
+from app.auth.deps import CurrentUser, Db, set_session_cookie
+from app.auth.sessions import revoke_all_sessions, revoke_session
 from app.users.models import User
 
 router = APIRouter(prefix="/api/auth")
-Db = Annotated[AsyncSession, Depends(get_session)]
 
 
 class SignupIn(BaseModel):
@@ -17,6 +14,11 @@ class SignupIn(BaseModel):
     email: str
     password: str
     name: str
+
+
+class LoginIn(BaseModel):
+    email: str
+    password: str
 
 
 class TokenIn(BaseModel):
@@ -43,3 +45,32 @@ async def signup(body: SignupIn, session: Db):
 async def verify_email(body: TokenIn, session: Db):
     await service.verify_email(session, body.token)
     return {"ok": True}
+
+
+@router.post("/login")
+async def login(body: LoginIn, request: Request, response: Response, session: Db):
+    ip = request.client.host if request.client else None
+    user, raw = await service.login(
+        session, body.email, body.password, ip, request.headers.get("user-agent")
+    )
+    set_session_cookie(response, raw)
+    return {"user": user_out(user)}
+
+
+@router.post("/logout")
+async def logout(request: Request, response: Response, session: Db):
+    if raw := request.cookies.get("sid"):
+        await revoke_session(session, raw)
+    response.delete_cookie("sid")
+    return {"ok": True}
+
+
+@router.post("/logout-all")
+async def logout_all(user: CurrentUser, request: Request, session: Db):
+    await revoke_all_sessions(session, user.id, except_raw=request.cookies.get("sid"))
+    return {"ok": True}
+
+
+@router.get("/me")
+async def me(user: CurrentUser):
+    return {"user": user_out(user)}

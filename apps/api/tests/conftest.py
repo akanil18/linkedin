@@ -16,10 +16,12 @@ from app.core.config import get_settings
 # Tests run against the app_test database, on the same server as the dev database.
 os.environ["APP_ENV"] = "test"
 os.environ["DATABASE_URL"] = get_settings().database_url.rsplit("/", 1)[0] + "/app_test"
+os.environ["REDIS_URL"] = get_settings().redis_url.rsplit("/", 1)[0] + "/15"
 get_settings.cache_clear()
 
 from app.core import mailer as mailer_module
 from app.core.db import engine, get_session
+from app.core.redis import get_redis
 from app.core.security import hash_password
 from app.invites.service import InviteService
 from app.main import create_app
@@ -29,6 +31,12 @@ from app.users.models import User
 @pytest.fixture(scope="session", autouse=True)
 def migrate():
     command.upgrade(Config("alembic.ini"), "head")
+
+
+@pytest.fixture(autouse=True)
+async def clean_redis():
+    """Tests use Redis database 15; empty it so rate-limit counters don't leak between tests."""
+    await get_redis().flushdb()
 
 
 @pytest.fixture
@@ -66,6 +74,21 @@ def make_user(db):
         return user
 
     return make
+
+
+@pytest.fixture
+def login(client, make_user):
+    """Create a user (any User fields) and log `client` in as them; returns the User."""
+
+    async def do(**fields):
+        user = await make_user(**fields)
+        r = await client.post(
+            "/api/auth/login", json={"email": user.email, "password": "password123"}
+        )
+        assert r.status_code == 200
+        return user
+
+    return do
 
 
 @pytest.fixture
