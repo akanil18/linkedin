@@ -1,13 +1,11 @@
 import os
 import uuid
-from types import SimpleNamespace
 
 import pytest
 import time_machine
 from alembic import command
 from alembic.config import Config
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 os.environ.setdefault("MASTER_KEY", "dGVzdC1tYXN0ZXIta2V5LTMyLWJ5dGVzLWxvbmchISE=")
@@ -20,7 +18,9 @@ os.environ["DATABASE_URL"] = get_settings().database_url.rsplit("/", 1)[0] + "/a
 get_settings.cache_clear()
 
 from app.core.db import engine, get_session
+from app.core.security import hash_password
 from app.main import create_app
+from app.users.models import User
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -49,15 +49,16 @@ async def client(db):
 
 @pytest.fixture
 def make_user(db):
-    """Insert a bare users row (replaced by a real User factory in Task 3)."""
+    """Create a User; any column can be overridden, e.g. make_user(role="admin")."""
 
-    async def make():
-        id = uuid.uuid4()
-        await db.execute(
-            text("INSERT INTO users (id, email) VALUES (:id, :email)"),
-            {"id": id, "email": f"{id}@example.com"},
-        )
-        return SimpleNamespace(id=id)
+    async def make(**fields):
+        fields.setdefault("email", f"{uuid.uuid4()}@example.com")
+        fields.setdefault("password_hash", hash_password("password123"))
+        fields.setdefault("name", "Test User")
+        user = User(**fields)
+        db.add(user)
+        await db.flush()
+        return user
 
     return make
 
