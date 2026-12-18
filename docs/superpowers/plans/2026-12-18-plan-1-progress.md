@@ -15,10 +15,10 @@
 | 5 | Login, sessions, rate limit, lockout | implementer-5 (general-purpose) | reviewer-5 (code-reviewer) | **complete** | aa12e21, 4cd5944 |
 | 6 | Password reset | implementer-6 (general-purpose) | reviewer-6 (code-reviewer) | **complete** | 36c4766 |
 | 7 | Admin: first admin, users, invites, settings | implementer-7 (general-purpose) | reviewer-7 (code-reviewer) | **complete** | 7ac2e36 |
-| 8 | Key vault (Fernet) + credential tests | implementer-8 (general-purpose) | – | in progress | – |
-| 9 | Activity, notifications, live events | – | – | pending | – |
+| 8 | Key vault (Fernet) + credential tests | implementer-8 (general-purpose) | reviewer-8 (code-reviewer) | **complete** | a70cdc0, d6a3368 |
+| 9 | Activity, notifications, live events (fast mode) | implementer-9 (general-purpose) | final review only | in progress | – |
 | 10 | Consent, profile, export, deletion | – | – | pending | – |
-| 11 | Worker (arq): queued + scheduled jobs | – | – | pending | – |
+| 11 | Worker (arq): queued + scheduled jobs (fast mode) | – | final review only | pending | – |
 
 ## Pre-flight (shared interfaces)
 
@@ -150,3 +150,22 @@
   - Task 7: minor (deferred): get_platform_settings returns None if seed row missing.
 - Task 7: complete (commits 26975af..7ac2e36, tests: uv run pytest -q → exit 0 — 67 passed).
 - Task 8: dispatched to implementer-8.
+- 2026-12-18: Pushed main + plan-1-foundation to github.com/akanil18/linkedin (owner approved). Push the branch after each reviewed task from now on.
+- Task 8: implementer-8 DONE, commit a70cdc0 (local infra/.env got a fresh Fernet key, not committed).
+  - Task 8: Ruling: Settings hide_input_in_errors=True (bad MASTER_KEY never printed) — cost: none.
+  - Task 8: Ruling: failed credential test → 200 with status=failed + fixed message — cost: UI reads body.
+  - Task 8: Ruling: vault_key_mismatch propagates as 500 from test endpoint — cost: none.
+  - Task 8: Ruling: broad except in adapters/llm.py → llm_unavailable — cost: broad catch.
+  - Task 8: Ruling: unknown provider → 422 via Literal — cost: generic message.
+  - Task 8: Ruling: PATCH secret resets test status — cost: none.
+  - Task 8: Ruling: openai_compatible needs config.model — cost: none.
+  - Task 8: Ruling: llm error statuses 502/429/502 — cost: renumber later.
+  - Orchestrator finding passed to reviewer: anthropic default model outdated (should be claude-haiku-5-5); check gemini default.
+  - Notes: vault.service.get_secret(db,user_id,credential_id); LLM_PROVIDERS/PROVIDERS in vault.models; adapters.llm.complete(provider, secret, config, messages, max_tokens); next migration 0007.
+- Task 8: dispatched to reviewer-8.
+- 2026-12-18: Owner switched to mixed mode: security-sensitive tasks keep implementer + per-task reviewer (Task 8 vault, Task 10 export/deletion); low-risk tasks run fast — implementer only, no per-task review, covered by the final whole-branch review (Task 9 activity/notifications/events, Task 11 worker). Order stays 9 → 10 → 11 (10 and 11 consume Task 9's publish/notify/log_action).
+- Task 8: reviewer-8 CHANGES REQUIRED — Important: no timeout on litellm call; last4 reveals short secrets. Minor (included): outdated default models (anthropic → claude-haiku-5-5, google → gemini-2.5-flash). Sent back to implementer-8. Secrets confirmed never in responses/logs/errors; scoping ok.
+  - Task 8: minor (deferred): GitHub tester's "Couldn't reach GitHub" message relies on llm wrapping.
+- Task 9 (fast mode): dispatched to implementer-9 concurrently with Task 8's fix pass (disjoint files; each commits only its own paths).
+- Task 8: fixed — LLM timeout=30 + safe last4 (test_test_endpoint_records_ok_and_failed timeout assert, test_short_secret_has_no_last4: RED→GREEN) + default models claude-haiku-5-5 / gemini-2.5-flash, commit d6a3368; orchestrator verified tests/vault + tests/core green.
+- Task 8: complete (commits 91d7183..d6a3368, tests: uv run pytest -q → 80 passed per implementer; orchestrator: tests/vault tests/core green).
