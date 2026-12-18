@@ -17,7 +17,7 @@
 | 7 | Admin: first admin, users, invites, settings | implementer-7 (general-purpose) | reviewer-7 (code-reviewer) | **complete** | 7ac2e36 |
 | 8 | Key vault (Fernet) + credential tests | implementer-8 (general-purpose) | reviewer-8 (code-reviewer) | **complete** | a70cdc0, d6a3368 |
 | 9 | Activity, notifications, live events (fast mode) | implementer-9 (general-purpose) | final review only | **complete** | 03f16e6 |
-| 10 | Consent, profile, export, deletion | implementer-10 (general-purpose) | – | in progress | – |
+| 10 | Consent, profile, export, deletion | implementer-10 (general-purpose) | reviewer-10 (code-reviewer) | **complete** | a191fdc |
 | 11 | Worker (arq): queued + scheduled jobs (fast mode) | implementer-11 (general-purpose) | final review only | **complete** | 871104f |
 
 ## Pre-flight (shared interfaces)
@@ -186,3 +186,19 @@
   - Task 11: Ruling: arq 0.25.0 works with redis-py 8.2.1 (verified with a live worker) — cost: none.
   - Smoke test PASSED end to end (migrate → create-admin → API+worker → invite → signup → Mailpit verify → login → credential add/test → enqueued job → notification). Dev DB left with admin@example.com / smokepass12345 + one smoke user (owner to change/remove).
 - Task 11: complete (commits ..871104f, tests: tests/test_worker.py → 4 passed).
+- Task 10: implementer-10 DONE, commit a191fdc.
+  - Task 10: Ruling: user_out adds consent_accepted, timezone, work_start, work_end — cost: 4 extra non-secret fields.
+  - Task 10: Ruling: strict HH:MM regex (422) + merged start<end (400 invalid_hours) — cost: none.
+  - Task 10: Ruling: invalid timezone → 400 invalid_timezone (KeyError/ValueError/OSError; Windows PermissionError) — cost: none.
+  - Task 10: Ruling: consent idempotent, re-accept doesn't re-log — cost: timestamp not refreshed.
+  - Task 10: Ruling: export lists fields explicitly per section — cost: new tables must be added by hand.
+  - Task 10: Ruling: delete → revoke → delete → commit → publish account.deleted → 204 + clear cookie — cost: none.
+  - Env note: app_test notifications table lacked FK (stale draft of 0007 from Task 9); implementer re-migrated app_test (downgrade 0006 → upgrade head). Dev DB correct. Stale test DBs elsewhere may need the same.
+  - Notes: require_consent in app.account.router.
+- Task 10: dispatched to reviewer-10.
+- Task 10: reviewer-10 APPROVE (no secrets/hashes in export; all user tables cascade; wrong password blocks delete).
+  - Task 10: minor (deferred): profile name="" accepted.
+  - Task 10: minor (deferred): publish after commit — Redis failure → 500 after successful delete.
+  - Task 10: rule for later plans: never put secrets in credential `config` (it is exported); secrets go only in `secret`.
+- Task 10: complete (commits ..a191fdc, tests: uv run pytest -q → exit 0 — 99 passed).
+- All 11 tasks complete. Final whole-branch review dispatched (merge-base ff14c6a..HEAD).
