@@ -2,7 +2,7 @@ import hashlib
 import secrets
 
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError
+from argon2.exceptions import InvalidHashError, VerificationError
 
 from app.core.errors import AppError
 
@@ -20,7 +20,7 @@ def hash_password(p: str) -> str:
 def verify_password(p: str, h: str) -> bool:
     try:
         return _hasher.verify(h, p)
-    except VerifyMismatchError:
+    except (VerificationError, InvalidHashError):
         return False
 
 

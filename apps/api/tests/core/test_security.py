@@ -20,6 +20,7 @@ def test_password_round_trip_and_policy():
     assert h.startswith("$argon2id$")
     assert verify_password("correct horse", h)
     assert not verify_password("wrong horse", h)
+    assert not verify_password("x", "not-a-hash")
     validate_password("x" * 10)
     with pytest.raises(AppError) as e:
         validate_password("short")
