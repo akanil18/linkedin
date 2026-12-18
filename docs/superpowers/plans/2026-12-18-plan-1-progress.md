@@ -12,8 +12,8 @@
 | 2 | DB base, migrations, errors, scoped repos (+ simplification cleanup) | implementer-2 (general-purpose) | reviewer-2 (code-reviewer) | **complete** | 9b0e896 |
 | 3 | Users, password hashing, tokens | implementer-3 (general-purpose) | reviewer-3 (code-reviewer) | **complete** | f65ef58, 9fea639 |
 | 4 | Invites, sign-up, mailer, verification | implementer-4 (general-purpose) | reviewer-4 (code-reviewer) | **complete** | e0a0c29, 31ee5c5 |
-| 5 | Login, sessions, rate limit, lockout | implementer-5 (general-purpose) | – | in progress | – |
-| 6 | Password reset | – | – | pending | – |
+| 5 | Login, sessions, rate limit, lockout | implementer-5 (general-purpose) | reviewer-5 (code-reviewer) | **complete** | aa12e21, 4cd5944 |
+| 6 | Password reset | implementer-6 (general-purpose) | – | in progress | – |
 | 7 | Admin: first admin, users, invites, settings | – | – | pending | – |
 | 8 | Key vault (Fernet) + credential tests | – | – | pending | – |
 | 9 | Activity, notifications, live events | – | – | pending | – |
@@ -98,3 +98,24 @@
 - Task 4: fixed enumeration — test_bad_invite_with_existing_email_does_not_reveal_account RED → GREEN, commit 31ee5c5; orchestrator verified suite 28 passed (incl. race test).
 - Task 4: complete (commits addec04..31ee5c5, tests: uv run pytest -q → exit 0 — 28 passed).
 - Task 5: dispatched to implementer-5.
+- Task 5: implementer-5 DONE, commit aa12e21.
+  - Task 5: Ruling: login logic in service.login() — cost: none.
+  - Task 5: Ruling: Db alias moved to auth/deps.py (use `from app.auth.deps import Db`) — cost: one import path.
+  - Task 5: Ruling: failure count in Redis login_fail:{user_id}; lock in users.locked_until; users.failed_logins now unused — sent to reviewer to decide.
+  - Task 5: Ruling: Redis keys login_ip:{ip} (10/60s), login_fail:{user_id} — cost: none.
+  - Task 5: Ruling: suspended user with correct password → 403 account_suspended — cost: small.
+  - Task 5: Ruling: logout-all keeps current session; revoke_all_sessions(db, user_id) without except_raw ends all (Task 6 uses that) — cost: one arg.
+  - Task 5: Ruling: current_user re-sends sid cookie (Max-Age 30d) each request — cost: extra header.
+  - Task 5: Ruling: tests use Redis DB 15, flushed per test by autouse clean_redis — cost: none.
+  - Task 5: Ruling: sessions deleted on revoke (no revoked_at) — cost: none.
+  - Notes: fixture login(**fields) logs the shared client in; deps Db, current_user, CurrentUser, require_admin, set_session_cookie; next migration 0005.
+- Task 5: dispatched to reviewer-5.
+- Task 5: reviewer-5 CHANGES REQUIRED — Important: lockout reveals registered emails (only real accounts lock). Sent back: lock + counter keyed by normalized email, Redis only; drop users.failed_logins and users.locked_until.
+  - Task 5: Ruling (orchestrator re-grade): ratelimit incr/expire not atomic → possible permanent lockout; re-graded Minor → Important and included in the fix pass — cost if wrong: one extra Redis call.
+  - Task 5: minor (deferred): ix_sessions_user_id in migration but no index=True on model (autogenerate drift).
+  - Task 5: minor (deferred): suspended user with correct password gets 403 (confirms password) — acceptable for invite-only.
+  - Task 5: note for deployment: behind a proxy run uvicorn with --proxy-headers --forwarded-allow-ips, else IP limit becomes global.
+- Task 5: fixed — lockout keyed by email in Redis (test_unknown_email_also_locks_after_five_attempts RED→GREEN), dropped users.failed_logins/locked_until, ratelimit TTL repair (test_hit_repairs_key_without_ttl RED→GREEN), commit 4cd5944; orchestrator verified suite 40 passed, ruff clean.
+  - Task 5: Ruling (implementer): used `expire(key, window, nx=True)` after incr instead of set-nx — also repairs keys already missing a TTL (needs Redis ≥7, running 7.4) — cost if wrong: none on Redis 7.
+- Task 5: complete (commits d92edf1..4cd5944, tests: uv run pytest -q → exit 0 — 40 passed).
+- Task 6: dispatched to implementer-6 ("clear lockout" now = delete Redis login_lock/login_fail keys for the email).
