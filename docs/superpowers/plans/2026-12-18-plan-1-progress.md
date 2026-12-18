@@ -9,8 +9,8 @@
 | # | Task | Implementer | Reviewer | Status | Commits |
 |---|---|---|---|---|---|
 | 1 | Repo skeleton, infra, health check | implementer-1 (general-purpose) | reviewer-1 (code-reviewer) | **complete** | ad59993 |
-| 2 | DB base, migrations, errors, scoped repos (+ simplification cleanup) | – | – | pending | – |
-| 3 | Users, password hashing, tokens | – | – | pending | – |
+| 2 | DB base, migrations, errors, scoped repos (+ simplification cleanup) | implementer-2 (general-purpose) | reviewer-2 (code-reviewer) | **complete** | 9b0e896 |
+| 3 | Users, password hashing, tokens | implementer-3 (general-purpose) | – | in progress | – |
 | 4 | Invites, sign-up, mailer, verification | – | – | pending | – |
 | 5 | Login, sessions, rate limit, lockout | – | – | pending | – |
 | 6 | Password reset | – | – | pending | – |
@@ -56,3 +56,17 @@
 - Task 1: complete (commits 40efa05..ad59993, tests: uv run pytest -q → exit 0 — 1 passed).
 - Waiting on owner decision about Plan 1 simplification cuts before dispatching Task 2.
 - 2026-12-18: Owner approved simplification cuts ("do it"). Plan rewritten 14 → 11 tasks: dropped TOTP, Google sign-in, admin view-as, CSRF tokens (→ SameSite + JSON-only), MinIO (→ local folder), envelope encryption (→ Fernet, merged into vault task), Dramatiq+APScheduler (→ arq). Design doc §8 records it. Pre-flight rulings about EncryptedBlob JSON no longer apply (Fernet token is a string); the clock ruling now applies to Task 4.
+- Task 2: dispatched to implementer-2 (brief includes owner simplicity rule).
+- Task 2: implementer-2 DONE, commit 9b0e896; orchestrator re-ran `uv run pytest -q` → 6 passed; ruff clean.
+  - Task 2: Ruling: UserScopedRepo[Model] via __class_getitem__ subclass (not typing.Generic) — cost if wrong: weaker static typing.
+  - Task 2: Ruling: arq==0.25.0 (0.26 caps redis<6; project pins redis 8.2.1) — cost if wrong: Task 11 may need redis downgrade.
+  - Task 2: Ruling: `client` fixture shares the rolled-back `db` transaction via get_session override — cost if wrong: concurrency tests must use SessionLocal directly (Task 4).
+  - Task 2: Ruling: test-only Thing model has no FK — cost if wrong: none.
+  - Task 2: Ruling: FastAPI 404/405/422 still return {"detail":…} — **Orchestrator ruling:** Task 3 adds handlers for HTTPException + RequestValidationError so every error uses the global {"error":{code,message}} shape (422 → code "invalid_request") — cost if wrong: inconsistent error JSON for the web app.
+  - Notes: fixtures migrate/db/client/make_user(bare row)/freeze_time; migrations hand-written 000N_<name>.py, next is 0002 (down_revision "0001"); conftest env setup must stay above app imports; JSON guard exempt-path list needed later for multipart resume upload; ruff RUF rules on (ClassVar).
+- Task 2: dispatched to reviewer-2.
+- Task 2: reviewer-2 APPROVE (scoping not bypassable; JSON guard ok incl. charset; no error-text leak).
+  - Task 2: minor (deferred): JSON guard Content-Type check is case-sensitive.
+  - Task 2: minor (deferred): no test for unhandled-exception → 500 path.
+- Task 2: complete (commits 9d22c35..9b0e896, tests: uv run pytest -q → exit 0 — 6 passed).
+- Task 3: dispatched to implementer-3 (+ orchestrator ruling: global error shape for HTTPException/422).
