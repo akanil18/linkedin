@@ -24,8 +24,6 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     from_: str = Field("no-reply@localhost", alias="smtp_from")
     public_base_url: str = "http://localhost:3000"
-    google_client_id: str | None = None
-    google_client_secret: str | None = None
 
 
 @lru_cache

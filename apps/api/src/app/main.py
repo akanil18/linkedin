@@ -1,31 +1,43 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
-from redis.asyncio import Redis
+from fastapi import FastAPI, Request
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine
 
-from app.core.config import get_settings
+from app.core.db import engine
+from app.core.errors import AppError, app_error_handler, error_response, unhandled_error_handler
+from app.core.redis import get_redis
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    yield
+    await get_redis().aclose()
+    await engine.dispose()
 
 
 def create_app() -> FastAPI:
-    settings = get_settings()
-    engine = create_async_engine(settings.database_url)
-    redis = Redis.from_url(settings.redis_url)
-
-    @asynccontextmanager
-    async def lifespan(app: FastAPI):
-        yield
-        await redis.aclose()
-        await engine.dispose()
-
     app = FastAPI(lifespan=lifespan)
+    app.add_exception_handler(AppError, app_error_handler)
+    app.add_exception_handler(Exception, unhandled_error_handler)
+
+    @app.middleware("http")
+    async def json_only(request: Request, call_next):
+        has_body = request.headers.get("content-length", "0") != "0" or (
+            "transfer-encoding" in request.headers
+        )
+        if (
+            request.method in ("POST", "PUT", "PATCH", "DELETE")
+            and has_body
+            and not request.headers.get("content-type", "").startswith("application/json")
+        ):
+            return error_response("json_required", "Send the request as JSON.", 415)
+        return await call_next(request)
 
     @app.get("/api/health")
     async def health():
         async with engine.connect() as conn:
             await conn.execute(text("SELECT 1"))
-        await redis.ping()
+        await get_redis().ping()
         return {"status": "ok", "db": "ok", "redis": "ok"}
 
     return app
