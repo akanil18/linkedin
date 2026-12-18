@@ -4,7 +4,7 @@ from datetime import timedelta
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.sessions import create_session
+from app.auth.sessions import create_session, revoke_all_sessions
 from app.core import clock, mailer, ratelimit
 from app.core.config import get_settings
 from app.core.errors import AppError
@@ -115,3 +115,34 @@ async def login(
         raise AppError("account_suspended", "This account is suspended.", 403)
     await redis.delete(fails_key)
     return user, await create_session(session, user.id, user_agent, ip)
+
+
+async def request_password_reset(session: AsyncSession, email: str, ip: str | None) -> None:
+    """Email a reset link if the account exists; never reveals whether it does."""
+    if not await ratelimit.hit(get_redis(), f"reset_ip:{ip}", 5, 60 * 60):
+        raise AppError("rate_limited", "Too many requests. Try again later.", 429)
+    user = await UserRepo(session).by_email(normalize_email(email))
+    if user is None:
+        return
+    token = await create_email_token(session, user.id, "reset", timedelta(minutes=30))
+    await session.commit()
+    link = f"{get_settings().public_base_url}/reset-password?token={token}"
+    try:
+        await mailer.send_email(
+            user.email,
+            "Reset your password",
+            f"Hi {user.name},\n\nChoose a new password by opening this link:\n{link}\n\n"
+            "The link works once and expires in 30 minutes. "
+            "If you didn't ask for this, ignore this email.",
+        )
+    except AppError:
+        pass  # the mailer logged it; the response must look the same either way
+
+
+async def confirm_password_reset(session: AsyncSession, raw_token: str, password: str) -> None:
+    validate_password(password)
+    user_id = await use_email_token(session, raw_token, "reset")
+    user = await UserRepo(session).by_id(user_id)
+    user.password_hash = hash_password(password)
+    await revoke_all_sessions(session, user_id)  # commits
+    await get_redis().delete(f"login_fail:{user.email}", f"login_lock:{user.email}")

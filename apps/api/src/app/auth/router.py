@@ -25,6 +25,15 @@ class TokenIn(BaseModel):
     token: str
 
 
+class ResetRequestIn(BaseModel):
+    email: str
+
+
+class ResetConfirmIn(BaseModel):
+    token: str
+    password: str
+
+
 def user_out(user: User) -> dict:
     return {
         "id": str(user.id),
@@ -68,6 +77,19 @@ async def logout(request: Request, response: Response, session: Db):
 @router.post("/logout-all")
 async def logout_all(user: CurrentUser, request: Request, session: Db):
     await revoke_all_sessions(session, user.id, except_raw=request.cookies.get("sid"))
+    return {"ok": True}
+
+
+@router.post("/password-reset/request", status_code=202)
+async def password_reset_request(body: ResetRequestIn, request: Request, session: Db):
+    ip = request.client.host if request.client else None
+    await service.request_password_reset(session, body.email, ip)
+    return {"ok": True}
+
+
+@router.post("/password-reset/confirm")
+async def password_reset_confirm(body: ResetConfirmIn, session: Db):
+    await service.confirm_password_reset(session, body.token, body.password)
     return {"ok": True}
 
 
