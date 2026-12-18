@@ -4,6 +4,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from app.admin import settings as _settings  # noqa: F401
 from app.auth import sessions as _sessions  # noqa: F401  (registers tables for autogenerate)
 from app.core.config import get_settings
 from app.core.db import Base

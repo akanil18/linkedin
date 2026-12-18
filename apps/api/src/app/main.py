@@ -5,6 +5,7 @@ from fastapi.exceptions import RequestValidationError
 from sqlalchemy import text
 from starlette.exceptions import HTTPException
 
+from app.admin.router import router as admin_router
 from app.auth.router import router as auth_router
 from app.core.db import engine
 from app.core.errors import (
@@ -46,6 +47,7 @@ def create_app() -> FastAPI:
         return await call_next(request)
 
     app.include_router(auth_router)
+    app.include_router(admin_router)
 
     @app.get("/api/health")
     async def health():
