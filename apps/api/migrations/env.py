@@ -6,7 +6,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.config import get_settings
 from app.core.db import Base
-from app.users import models as _users  # noqa: F401  (registers tables for autogenerate)
+from app.invites import models as _invites  # noqa: F401  (registers tables for autogenerate)
+from app.users import models as _users  # noqa: F401
 
 if context.config.config_file_name:
     fileConfig(context.config.config_file_name, disable_existing_loggers=False)

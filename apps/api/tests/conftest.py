@@ -1,5 +1,6 @@
 import os
 import uuid
+from types import SimpleNamespace
 
 import pytest
 import time_machine
@@ -17,8 +18,10 @@ os.environ["APP_ENV"] = "test"
 os.environ["DATABASE_URL"] = get_settings().database_url.rsplit("/", 1)[0] + "/app_test"
 get_settings.cache_clear()
 
+from app.core import mailer as mailer_module
 from app.core.db import engine, get_session
 from app.core.security import hash_password
+from app.invites.service import InviteService
 from app.main import create_app
 from app.users.models import User
 
@@ -33,7 +36,9 @@ async def db():
     """A session whose work is rolled back after the test."""
     async with engine.connect() as conn:
         await conn.begin()
-        session = AsyncSession(bind=conn, join_transaction_mode="create_savepoint")
+        session = AsyncSession(
+            bind=conn, join_transaction_mode="create_savepoint", expire_on_commit=False
+        )
         yield session
         await session.close()
         await conn.rollback()
@@ -68,3 +73,49 @@ def freeze_time():
     """Freeze clock.now(); move it with freeze_time.shift(timedelta(...))."""
     with time_machine.travel("2026-01-01T09:00:00Z", tick=False) as traveller:
         yield traveller
+
+
+@pytest.fixture(autouse=True)
+def mailer(monkeypatch):
+    """Record platform emails instead of sending them: mailer.sent is a list of (to, subject, text)."""
+    sent = []
+
+    async def fake_send_email(to, subject, text):
+        sent.append((to, subject, text))
+
+    monkeypatch.setattr(mailer_module, "send_email", fake_send_email)
+    return SimpleNamespace(sent=sent)
+
+
+@pytest.fixture
+def make_invite(db, make_user):
+    """Create an invite from a new admin; returns the raw token. Fields as InviteService.create."""
+
+    async def make(**fields):
+        admin = await make_user(role="admin")
+        _, token = await InviteService(db).create(admin.id, **fields)
+        await db.commit()  # ends only the test's savepoint, so a failed request can't undo it
+        return token
+
+    return make
+
+
+@pytest.fixture
+async def admin_invite(make_invite):
+    return await make_invite()
+
+
+@pytest.fixture
+async def signed_up_user(client, admin_invite):
+    """Sign up ravi@x.in through the API; returns the response's user dict."""
+    r = await client.post(
+        "/api/auth/signup",
+        json={
+            "invite_token": admin_invite,
+            "email": "ravi@x.in",
+            "password": "longenough1",
+            "name": "Ravi",
+        },
+    )
+    assert r.status_code == 201
+    return r.json()["user"]

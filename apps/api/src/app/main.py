@@ -5,6 +5,7 @@ from fastapi.exceptions import RequestValidationError
 from sqlalchemy import text
 from starlette.exceptions import HTTPException
 
+from app.auth.router import router as auth_router
 from app.core.db import engine
 from app.core.errors import (
     AppError,
@@ -43,6 +44,8 @@ def create_app() -> FastAPI:
         ):
             return error_response("json_required", "Send the request as JSON.", 415)
         return await call_next(request)
+
+    app.include_router(auth_router)
 
     @app.get("/api/health")
     async def health():
