@@ -4,8 +4,8 @@ from app.core.errors import AppError
 
 DEFAULT_MODELS = {
     "openai": "gpt-4o-mini",
-    "anthropic": "claude-3-5-haiku-latest",
-    "google_ai": "gemini-1.5-flash",
+    "anthropic": "claude-haiku-5-5",
+    "google_ai": "gemini-2.5-flash",
     "openrouter": "openai/gpt-4o-mini",
     "groq": "llama-3.1-8b-instant",
 }
@@ -25,6 +25,7 @@ async def complete(
             api_base=config.get("base_url"),
             messages=messages,
             max_tokens=max_tokens,
+            timeout=30,
         )
     except litellm.AuthenticationError:
         raise AppError("llm_auth_failed", "The AI provider rejected this key.", 502) from None

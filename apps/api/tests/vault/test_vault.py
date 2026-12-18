@@ -99,6 +99,7 @@ async def test_test_endpoint_records_ok_and_failed(client, login, monkeypatch):
     body = r.json()["credential"]
     assert body["status"] == "ok" and body["last_tested_at"] and body["last_error"] is None
     assert calls[0]["model"] == "openai/gpt-4o-mini" and calls[0]["api_key"] == "sk-test-1234abcd"
+    assert calls[0]["timeout"] == 30
 
     async def bad(**kwargs):
         raise litellm.AuthenticationError("bad key sk-test-1234abcd", "openai", "gpt-4o-mini")
@@ -157,3 +158,9 @@ async def test_untested_provider(client, login):
     body = r.json()["credential"]
     assert body["status"] == "untested"
     assert body["last_error"] == "Testing for this provider arrives in a later update."
+
+
+async def test_short_secret_has_no_last4(client, login):
+    await login()
+    r = await client.post("/api/vault/credentials", json={**OPENAI, "secret": "abc123"})
+    assert r.json()["credential"]["last4"] == "" and "abc123" not in r.text

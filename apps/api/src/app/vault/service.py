@@ -24,7 +24,7 @@ async def get_credential(db: AsyncSession, user_id: uuid.UUID, id: uuid.UUID) ->
 
 def set_secret(cred: Credential, secret: str) -> None:
     cred.secret_enc = encrypt(secret)
-    cred.last4 = secret[-4:]
+    cred.last4 = secret[-4:] if len(secret) >= 12 else ""
     cred.status, cred.last_tested_at, cred.last_error = "untested", None, None
 
 
