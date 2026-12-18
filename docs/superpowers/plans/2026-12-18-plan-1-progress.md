@@ -14,8 +14,8 @@
 | 4 | Invites, sign-up, mailer, verification | implementer-4 (general-purpose) | reviewer-4 (code-reviewer) | **complete** | e0a0c29, 31ee5c5 |
 | 5 | Login, sessions, rate limit, lockout | implementer-5 (general-purpose) | reviewer-5 (code-reviewer) | **complete** | aa12e21, 4cd5944 |
 | 6 | Password reset | implementer-6 (general-purpose) | reviewer-6 (code-reviewer) | **complete** | 36c4766 |
-| 7 | Admin: first admin, users, invites, settings | implementer-7 (general-purpose) | – | in progress | – |
-| 8 | Key vault (Fernet) + credential tests | – | – | pending | – |
+| 7 | Admin: first admin, users, invites, settings | implementer-7 (general-purpose) | reviewer-7 (code-reviewer) | **complete** | 7ac2e36 |
+| 8 | Key vault (Fernet) + credential tests | implementer-8 (general-purpose) | – | in progress | – |
 | 9 | Activity, notifications, live events | – | – | pending | – |
 | 10 | Consent, profile, export, deletion | – | – | pending | – |
 | 11 | Worker (arq): queued + scheduled jobs | – | – | pending | – |
@@ -134,3 +134,19 @@
   - Task 6: minor (deferred): no test for reset IP limit.
 - Task 6: complete (commits 0f5bd61..36c4766, tests: uv run pytest -q → exit 0 — 47 passed).
 - Task 7: dispatched to implementer-7.
+- Task 7: implementer-7 DONE, commit 7ac2e36; orchestrator verified suite.
+  - Task 7: Ruling: platform_settings single row id=1 inserted by migration — cost: none.
+  - Task 7: Ruling: PATCH hard_max merges into stored limits — cost: one line.
+  - Task 7: Ruling: settings validation via Pydantic types → generic 422 invalid_request — cost: generic message.
+  - Task 7: Ruling: PATCH ignores nulls — cost: none.
+  - Task 7: Ruling: CLI create_admin() tested directly; main() exits 1 on AppError — cost: none.
+  - Task 7: Ruling: self-check before not-found, also on reactivate — cost: none.
+  - Task 7: Ruling: delete revokes sessions then deletes (redundant with cascade) — cost: one query.
+  - Task 7: Ruling: revoking unknown invite → 200 — cost: small.
+  - Notes: get_platform_settings(db) in app.admin.settings; Admin alias in admin/router.py; Task 9 adds account.suspended publish + /api/admin/activity; next migration 0006.
+- Task 7: dispatched to reviewer-7.
+- Task 7: reviewer-7 APPROVE (router-level require_admin; no hash/token leaks; JSONB assigned fresh dict; CLI password never echoed).
+  - Task 7: minor (deferred): deleting an admin cascades their invites (invite history lost; users keep accounts).
+  - Task 7: minor (deferred): get_platform_settings returns None if seed row missing.
+- Task 7: complete (commits 26975af..7ac2e36, tests: uv run pytest -q → exit 0 — 67 passed).
+- Task 8: dispatched to implementer-8.
